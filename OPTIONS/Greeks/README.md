@@ -1,39 +1,19 @@
-# Options Greeks Visualizer – Python Series
+# Option Greeks
 
-A set of five Python scripts to visualise how each of the key options Greeks behaves across different market conditions — using the Black-Scholes model.
+One script per Greek, using the Black-Scholes closed forms. Each plots calls and puts against the spot, for several volatilities or maturities.
 
----
+| Script | Description |
+|--------|-------------|
+| `Delta_Visualization.py` | Delta for calls and puts, effect of volatility |
+| `Gamma_Visualization.py` | Gamma peak at the money and how volatility spreads it |
+| `Theta_Visualization.py` | Daily time decay for calls and puts |
+| `Vega_Visualization.py` | Vega against spot, volatility and maturity |
+| `Rho_Visualization.py` | Rho for calls and puts across maturities |
 
-## 🔍 Overview
+Conventions: theta per calendar day, vega and rho per 1% move.
 
-This mini-project explores the core sensitivities (Greeks) of European options through dedicated Python visualisations. Each script focuses on one Greek — Delta, Gamma, Theta, Vega, or Rho — and plots how it evolves with respect to stock price, volatility, and option type (call or put).
-
-These tools were designed to help build intuition around how option prices respond to market variables such as volatility, interest rates, and moneyness. They are particularly useful for students of derivatives, self-learners, or professionals refreshing their understanding.
-
----
-
-## ✨ Features
-- **What each script includes**:
-  - Computation of the Greek using analytical formulas under Black-Scholes
-  - Visualisation of both call and put sensitivities
-  - Multiple curves for varying volatilities (to observe sensitivity behaviour)
-  - Clean, labelled Matplotlib charts with legends and grids
-
-- **Example: Delta Visualisation**
-  - Delta vs Stock Price for a given volatility
-  - Delta vs Stock Price for a range of volatilities
-  - Separate charts for call and put options
+`Greeks-Explanation.pdf` covers the theory.
 
 ---
 
-## 📘 Greeks Covered
-Greek	Meaning	Range
-Delta	Sensitivity to underlying price	[-1, 1]
-Gamma	Sensitivity of Delta	Always positive
-Theta	Sensitivity to time decay	Usually negative
-Vega	Sensitivity to volatility	Peaks at ATM
-Rho	Sensitivity to interest rate	Positive for calls, negative for puts
-
----
-
-*These tools are intended for educational and demonstration purposes. They are based on theoretical pricing models and simplified assumptions.* ⚠️
+For educational purposes only. Not investment advice.

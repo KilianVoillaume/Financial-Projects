@@ -1,71 +1,36 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
-def opayoff(S0, K, premium, otype, position):
-    if otype == "call":
-        payoff = np.maximum(S0 - K, 0) - premium
-    elif otype == "put":
-        payoff = np.maximum(K - S0, 0) - premium
-    else:
-        raise ValueError("Option type must be a 'call' or a 'put'")
-    if position == 'long':
-        return payoff
-    else:    #If short
-        return -payoff
 
-S0 = np.linspace(50, 150, 200)
-K = 110
-premium = 3  
-breakeven_call = K + premium
-breakeven_put = K - premium
+# ----- Payoff -----
 
-long_call = opayoff(S0, K, premium, "call", "long")
-short_call = opayoff(S0, K, premium, "call", "short")
-long_put = opayoff(S0, K, premium, "put", "long")
-short_put = opayoff(S0, K, premium, "put", "short")
+def option_pnl(S, K, premium, option_type, position):
+    """P&L at expiry, net of the premium paid or received."""
+    intrinsic = np.maximum(S - K, 0) if option_type == "call" else np.maximum(K - S, 0)
+    pnl = intrinsic - premium
+    return pnl if position == "long" else -pnl
 
-fig, ax = plt.subplots(2, 2, figsize=(12, 8))
 
-ax[0, 0].plot(S0, long_call, label="Long Call")
-ax[0, 0].axvline(breakeven_call, linestyle="dotted", color="red", label="Breakeven")
-ax[0, 0].annotate(f'{breakeven_call}', xy=(breakeven_call, ax[0, 0].get_ylim()[0]), xytext=(0, -15),
-                  textcoords='offset points', color='red', ha='center')
-ax[0, 0].set_title("Long Call: Payoff")
-ax[0, 0].set_xlabel("Underlying Stock Price ($)")
-ax[0, 0].set_ylabel("Payoff ($)")
-ax[0, 0].grid()
-ax[0, 0].legend()
+# ----- Parameters -----
 
-ax[0, 1].plot(S0, short_call, label="Short Call")
-ax[0, 1].axvline(breakeven_call, linestyle="dotted", color="red", label="Breakeven")
-ax[0, 1].annotate(f'{breakeven_call}', xy=(breakeven_call, ax[0, 1].get_ylim()[0]), xytext=(0, -15),
-                  textcoords='offset points', color='red', ha='center')
-ax[0, 1].set_title("Short Call: Payoff")
-ax[0, 1].set_xlabel("Underlying Stock Price ($)")
-ax[0, 1].set_ylabel("Payoff ($)")
-ax[0, 1].grid()
-ax[0, 1].legend()
+S = np.linspace(50, 150, 200)
+K, premium = 110, 3
 
-ax[1, 0].plot(S0, long_put, label="Long Put")
-ax[1, 0].axvline(breakeven_put, linestyle="dotted", color="red", label="Breakeven")
-ax[1, 0].annotate(f'{breakeven_put}', xy=(breakeven_put, ax[1, 0].get_ylim()[0]), xytext=(0, -15),
-                  textcoords='offset points', color='red', ha='center')
-ax[1, 0].set_title("Long Put: Payoff")
-ax[1, 0].set_xlabel("Underlying Stock Price ($)")
-ax[1, 0].set_ylabel("Payoff ($)")
-ax[1, 0].grid()
-ax[1, 0].legend()
 
-ax[1, 1].plot(S0, short_put, label="Short Put")
-ax[1, 1].axvline(breakeven_put, linestyle="dotted", color="red", label="Breakeven")
-ax[1, 1].annotate(f'{breakeven_put}', xy=(breakeven_put, ax[1, 1].get_ylim()[0]), xytext=(0, -15),
-                  textcoords='offset points', color='red', ha='center')
-ax[1, 1].set_title("Short Put: Payoff")
-ax[1, 1].set_xlabel("Underlying Stock Price ($)")
-ax[1, 1].set_ylabel("Payoff ($)")
-ax[1, 1].grid()
-ax[1, 1].legend()
+# ----- Plots -----
+
+fig, axs = plt.subplots(2, 2, figsize=(12, 8))
+
+for row, opt in enumerate(["call", "put"]):
+    breakeven = K + premium if opt == "call" else K - premium
+    for col, pos in enumerate(["long", "short"]):
+        ax = axs[row, col]
+        ax.plot(S, option_pnl(S, K, premium, opt, pos))
+        ax.axhline(0, color="grey", lw=0.8)
+        ax.axvline(breakeven, ls=":", color="red", label=f"Breakeven = {breakeven}")
+        ax.set(title=f"{pos.title()} {opt.title()}", xlabel="Underlying Price at Expiry ($)", ylabel="P&L ($)")
+        ax.grid(True)
+        ax.legend()
 
 plt.tight_layout()
 plt.show()
-

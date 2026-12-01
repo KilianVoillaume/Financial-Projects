@@ -1,79 +1,39 @@
-# Financial Market Notebooks
+# Financial Projects
 
-A personal collection of Python notebooks and visual tools exploring advanced concepts in financial markets — from options and Greeks to volatility, swaps, credit, and market microstructure.
+Python scripts that model and visualise core concepts in derivatives, rates, credit and risk. Each folder covers one topic, contains a short PDF explanation, and is linked to an article of the [Financial Market Uncovered](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles) series.
 
----
+## Contents
 
-## 🔍 Overview
+| Folder | Topics |
+|--------|--------|
+| [OPTIONS](OPTIONS) | Payoffs, Black-Scholes Greeks in 2D and 3D, Streamlit options analyzer |
+| [BLACK SCHOLES MODEL](BLACK%20SCHOLES%20MODEL) | Pricing with dividends, parameter sensitivities, price heatmaps |
+| [EXOTIC OPTIONS](EXOTIC%20OPTIONS) | Asian, barrier, cliquet, digital and lookback options |
+| [VOLATILITY](VOLATILITY) | Historical volatility, implied volatility (Newton), GARCH / GJR-GARCH, contango vs backwardation |
+| [MONTE CARLO](MONTE%20CARLO) | Option pricing, antithetic variates, portfolio simulation, VaR / CVaR |
+| [CREDIT](CREDIT) | Credit triangle, survival curves, rating migration, Vasicek loss distribution, CDO tranches |
+| [INTEREST RATES](INTEREST%20RATES) | Vasicek, CIR, Hull-White, HJM forward curve, parametric caplet volatility calibration |
+| [SWAPS](SWAPS) | Swap valuation under rate shifts, structured product payoffs, barrier option Greeks |
+| [MARKET MICROSTRUCTURE](MARKET%20MICROSTRUCTURE) | Order book depth, market impact, liquidity-adjusted VaR |
 
-This repository brings together a series of independent yet thematically connected projects built to deepen understanding of how financial instruments behave, how markets function, and how quantitative models can be implemented and visualised.
+## Running the scripts
 
-Each module focuses on a specific concept — such as options pricing, volatility modelling, or execution mechanics — and is supported by real mathematical foundations and coding practices drawn from quantitative finance literature and practitioner insights. The goal is not only to compute, but to **understand**.
+Each script is standalone:
 
-These tools are designed to be educational, intuitive, and extendable — serving traders, students, researchers, and curious minds looking to bridge theory and practice in markets.
+```bash
+pip install numpy scipy pandas matplotlib seaborn yfinance arch streamlit
+python "OPTIONS/Greeks/Delta_Visualization.py"
+```
 
----
+Most scripts use simulated data. The portfolio, historical volatility and GARCH scripts download prices from Yahoo Finance.
 
-## ✨ Topics Covered
+## References
 
-The repository spans a wide range of market-relevant themes, including:
-
-- **📘 Options & Derivatives**
-  - Black-Scholes pricing
-  - Option Greeks (Delta, Gamma, Theta, Vega, Rho)
-  - Payoff visualisations (long/short calls & puts)
-  - Exotic options (barriers, binaries, Asians, etc.)
-
-- **🌪️ Volatility Modelling**
-  - Historical vs. implied volatility
-  - Smiles, skews, and surfaces
-  - Volatility dynamics and risk-neutral interpretation
-
-- **📈 Market Microstructure**
-  - Order book dynamics
-  - Execution strategies (TWAP, VWAP, Sniper)
-  - Spread, slippage, and latency mechanics
-
-- **💵 Interest Rates & Swaps**
-  - Fixed vs. floating structures
-  - DV01, PVBP, and swap curve mechanics
-  - Pricing and sensitivity of swaps under different curves
-
-- **⚠️ Credit & Risk**
-  - Credit default swaps (CDS) mechanics
-  - Risk metrics (VaR, CVaR, Expected Shortfall)
-  - Portfolio Greeks and exposure visualisation
-
-- **🧮 Quantitative Methods**
-  - Monte Carlo simulations
-  - Stochastic processes (Brownian motion, jump diffusion)
-  - Analytical vs. numerical solution methods
-
-- **...and more...**
----
-
-## 🛠 Structure & Usage
-
-Each project is self-contained, usually in the form of a Python script or Jupyter notebook. Several projects include:
-
-- Mathematical explanations or derivations
-- Interactive visualisations (via Matplotlib or Streamlit)
-- Modular functions for further development
+- J. Hull, *Options, Futures, and Other Derivatives*
+- P. Glasserman, *Monte Carlo Methods in Financial Engineering*
+- J. Gatheral, *The Volatility Surface*
+- D. Brigo and F. Mercurio, *Interest Rate Models: Theory and Practice*
 
 ---
 
-## 📚 Data & References
-Most projects are based on analytical models and use no external data. When data is needed, it is either:
-- Simulated using numpy or scipy
-- Sourced from public APIs or open datasets (Yahoo Finance, FRED, etc.)
-
-Foundational references used across this repository include:
-- Hull, Options, Futures, and Other Derivatives
-- Glasserman, Monte Carlo Methods in Financial Engineering
-- Gatheral, The Volatility Surface
-- Bouchaud et al., Market Microstructure and Liquidity
-- Wilmott, Paul Wilmott Introduces Quantitative Finance
-- ...
-
----
-*All material is provided for educational and research purposes only. This repository does not constitute financial advice or a recommendation to trade any financial instrument.* ⚠️
+For educational purposes only. Not investment advice.

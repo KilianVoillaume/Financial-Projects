@@ -1,206 +1,79 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.ticker import PercentFormatter
-from scipy.stats import norm
-import seaborn as sns
 
-plt.style.use('seaborn-v0_8-whitegrid')
-sns.set_context("talk")
-plt.rcParams['figure.figsize'] = (14, 10)
-plt.rcParams['lines.linewidth'] = 2.5
 
-np.random.seed(42)
+# ----- Parameters -----
 
-T = 10.0         # Tears
-N = 1000        
-dt = T / N       
-paths = 5      
+T, N = 10.0, 1000
+dt = T / N
+r0, kappa, theta, sigma = 0.03, 0.5, 0.05, 0.02
+t = np.linspace(0, T, N + 1)
+theta_hw = np.where(t < T / 2, 0.04, 0.06)   # time-dependent mean for Hull-White
+rng = np.random.default_rng(42)
 
-r0 = 0.03       
-kappa = 0.5      
-theta = 0.05     
-sigma = 0.02     
 
-time_grid = np.linspace(0, T, N+1)
+# ----- Simulation (Euler scheme, all paths at once) -----
 
-def vasicek_model(r0, kappa, theta, sigma, T, N, paths):
-    dt = T / N
-    r = np.zeros((paths, N+1))
+def simulate(model, n_paths):
+    r = np.empty((n_paths, N + 1))
     r[:, 0] = r0
-    for i in range(paths):
-        dW = np.random.normal(0, np.sqrt(dt), N)
-        for t in range(N):
-            dr = kappa * (theta - r[i, t]) * dt + sigma * dW[t]
-            r[i, t+1] = r[i, t] + dr
+    dW = rng.standard_normal((n_paths, N)) * np.sqrt(dt)
+    for i in range(N):
+        x = r[:, i]
+        if model == "Vasicek":
+            r[:, i + 1] = x + kappa * (theta - x) * dt + sigma * dW[:, i]
+        elif model == "CIR":
+            # -- Volatility scales with sqrt(r); full truncation keeps rates >= 0 --
+            r[:, i + 1] = np.maximum(x + kappa * (theta - x) * dt + sigma * np.sqrt(np.maximum(x, 0)) * dW[:, i], 0)
+        elif model == "Hull-White":
+            r[:, i + 1] = x + kappa * (theta_hw[i] - x) * dt + sigma * dW[:, i]
     return r
 
-def cir_model(r0, kappa, theta, sigma, T, N, paths):
-    dt = T / N
-    r = np.zeros((paths, N+1))
-    r[:, 0] = r0
-    for i in range(paths):
-        dW = np.random.normal(0, np.sqrt(dt), N)
-        for t in range(N):
-            dr = kappa * (theta - r[i, t]) * dt + sigma * np.sqrt(max(r[i, t], 0)) * dW[t]
-            r[i, t+1] = max(r[i, t] + dr, 0)  # Ensure rates don't go negative
-    return r
 
-def hull_white_model(r0, kappa, sigma, T, N, paths):
-    dt = T / N
-    r = np.zeros((paths, N+1))
-    r[:, 0] = r0
-
-    def theta_t(t):
-        if t < T/2:
-            return 0.04  # 4% initially
-        else:
-            return 0.06  # 6% later
-    
-    theta_values = np.array([theta_t(t) for t in time_grid])
-    for i in range(paths):
-        dW = np.random.normal(0, np.sqrt(dt), N)
-        for t in range(N):
-            theta_current = theta_values[t]
-            dr = kappa * (theta_current - r[i, t]) * dt + sigma * dW[t]
-            r[i, t+1] = r[i, t] + dr
-    return r, theta_values
-
-vasicek_paths = vasicek_model(r0, kappa, theta, sigma, T, N, paths)
-cir_paths = cir_model(r0, kappa, theta, sigma, T, N, paths)
-hull_white_paths, hw_theta = hull_white_model(r0, kappa, sigma, T, N, paths)
+MODELS = {
+    "Vasicek": r"$dr = \kappa(\theta - r)dt + \sigma dW$",
+    "CIR": r"$dr = \kappa(\theta - r)dt + \sigma\sqrt{r} dW$",
+    "Hull-White": r"$dr = \kappa(\theta(t) - r)dt + \sigma dW$",
+}
+few = {m: simulate(m, 5) for m in MODELS}
+many = {m: simulate(m, 2000) for m in MODELS}
 
 
-# Vasicek Model
-fig_vasicek = plt.figure(figsize=(12, 8))
-ax_vasicek = fig_vasicek.add_subplot(111)
-for i in range(paths):
-    ax_vasicek.plot(time_grid, vasicek_paths[i], alpha=0.8)
-ax_vasicek.axhline(y=theta, color='r', linestyle='--', label=f'Long-term mean rate ({theta:.1%})')
-ax_vasicek.axhline(y=0, color='black', linestyle='-', alpha=0.3)
-ax_vasicek.set_title('Vasicek Model Sample Paths')
-ax_vasicek.set_ylabel('Short Rate (r)')
-ax_vasicek.set_xlabel('Time (years)')
-ax_vasicek.yaxis.set_major_formatter(PercentFormatter(1.0))
-ax_vasicek.grid(True)
-ax_vasicek.legend()
-ax_vasicek.annotate('Can go negative', xy=(8, -0.01), xytext=(6, -0.03),
-                 arrowprops=dict(facecolor='black', shrink=0.05, width=1.5, headwidth=8))
+# ----- Sample paths -----
 
-props = dict(boxstyle='round', facecolor='wheat', alpha=0.3)
-ax_vasicek.text(0.02, 0.95, r'$dr(t) = \kappa(\theta - r(t))dt + \sigma dW(t)$', 
-                transform=ax_vasicek.transAxes, fontsize=12,
-                verticalalignment='top', bbox=props)
-
+fig, axs = plt.subplots(1, 3, figsize=(18, 6), sharey=True)
+for ax, (name, sde) in zip(axs, MODELS.items()):
+    ax.plot(t, few[name].T, alpha=0.8)
+    if name == "Hull-White":
+        ax.plot(t, theta_hw, "r--", label="theta(t)")
+    else:
+        ax.axhline(theta, color="r", ls="--", label=f"theta = {theta:.0%}")
+    ax.axhline(0, color="black", alpha=0.3)
+    ax.set(title=f"{name}\n{sde}", xlabel="Time (years)")
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    ax.grid(True)
+    ax.legend()
+axs[0].set_ylabel("Short rate")
 plt.tight_layout()
-plt.savefig('vasicek_model.png', dpi=300, bbox_inches='tight')
-plt.show()
 
 
-# CIR Model
-fig_cir = plt.figure(figsize=(12, 8))
-ax_cir = fig_cir.add_subplot(111)
-for i in range(paths):
-    ax_cir.plot(time_grid, cir_paths[i], alpha=0.8)
-ax_cir.axhline(y=theta, color='r', linestyle='--', label=f'Long-term mean rate ({theta:.1%})')
-ax_cir.set_title('CIR Model Sample Paths')
-ax_cir.set_ylabel('Short Rate (r)')
-ax_cir.set_xlabel('Time (years)')
-ax_cir.yaxis.set_major_formatter(PercentFormatter(1.0))
-ax_cir.grid(True)
-ax_cir.legend()
-ax_cir.annotate('Non-negative', xy=(8, 0.01), xytext=(6, 0.03),
-               arrowprops=dict(facecolor='black', shrink=0.05, width=1.5, headwidth=8))
+# ----- Terminal distribution -----
 
-ax_cir.text(0.02, 0.95, r'$dr(t) = \kappa(\theta - r(t))dt + \sigma\sqrt{r(t)} dW(t)$', 
-            transform=ax_cir.transAxes, fontsize=12,
-            verticalalignment='top', bbox=props)
-
-plt.tight_layout()
-plt.savefig('cir_model.png', dpi=300, bbox_inches='tight')
-plt.show()
-
-
-# Hull-White Model
-fig_hw = plt.figure(figsize=(12, 8))
-ax_hw = fig_hw.add_subplot(111)
-
-for i in range(paths):
-    ax_hw.plot(time_grid, hull_white_paths[i], alpha=0.8)
-ax_hw.plot(time_grid, hw_theta, 'r--', label='Time-varying mean')
-ax_hw.axhline(y=0, color='black', linestyle='-', alpha=0.3)
-ax_hw.set_title('Hull-White Model Sample Paths')
-ax_hw.set_xlabel('Time (years)')
-ax_hw.set_ylabel('Short Rate (r)')
-ax_hw.yaxis.set_major_formatter(PercentFormatter(1.0))
-ax_hw.grid(True)
-ax_hw.legend()
-ax_hw.annotate('Time-dependent\nlong-term mean', xy=(5, hw_theta[500]+0.01), xytext=(3, hw_theta[500]+0.03),
-               arrowprops=dict(facecolor='black', shrink=0.05, width=1.5, headwidth=8))
-ax_hw.text(0.02, 0.95, r'$dr(t) = \kappa(\theta(t) - r(t))dt + \sigma dW(t)$', 
-           transform=ax_hw.transAxes, fontsize=12,
-           verticalalignment='top', bbox=props)
-
-plt.tight_layout()
-plt.savefig('hull_white_model.png', dpi=300, bbox_inches='tight')
-plt.show()
-
-plt.figure(figsize=(14, 8))
-
-many_paths = 1000
-vasicek_many = vasicek_model(r0, kappa, theta, sigma, T, N, many_paths)
-cir_many = cir_model(r0, kappa, theta, sigma, T, N, many_paths)
-hull_white_many, _ = hull_white_model(r0, kappa, sigma, T, N, many_paths)
-
-# Terminal distributions
-sns.kdeplot(vasicek_many[:, -1], label='Vasicek', fill=True, alpha=0.3)
-sns.kdeplot(cir_many[:, -1], label='CIR', fill=True, alpha=0.3)
-sns.kdeplot(hull_white_many[:, -1], label='Hull-White', fill=True, alpha=0.3)
-
-plt.axvline(x=theta, color='r', linestyle='--', label=f'Long-term mean rate ({theta:.1%})')
-plt.axvline(x=0, color='black', linestyle='-', alpha=0.3)
-plt.title(f'Terminal Distribution of Short Rates at T={T}')
-plt.xlabel('Short Rate (r)')
-plt.ylabel('Density')
+# -- Vasicek and Hull-White are Gaussian and can go negative, CIR cannot --
+plt.figure(figsize=(12, 7))
+bins = np.linspace(-0.05, 0.15, 100)
+for name, r in many.items():
+    plt.hist(r[:, -1], bins, density=True, alpha=0.4, label=name)
+plt.axvline(0, color="black", alpha=0.3)
+plt.title(f"Distribution of the Short Rate at T = {T:.0f} years")
+plt.xlabel("Short rate")
+plt.ylabel("Density")
 plt.gca().xaxis.set_major_formatter(PercentFormatter(1.0))
 plt.legend()
 plt.grid(True)
 plt.tight_layout()
-plt.savefig('short_rate_terminal_distributions.png', dpi=300, bbox_inches='tight')
 plt.show()
 
-plt.figure(figsize=(14, 8))
-
-
-window = 50  # Rolling window size
-v_vol = np.zeros((paths, N-window+1))
-c_vol = np.zeros((paths, N-window+1))
-hw_vol = np.zeros((paths, N-window+1))
-
-for i in range(paths):
-    for t in range(N-window+1):
-        v_vol[i, t] = np.std(np.diff(vasicek_paths[i, t:t+window]))
-        c_vol[i, t] = np.std(np.diff(cir_paths[i, t:t+window]))
-        hw_vol[i, t] = np.std(np.diff(hull_white_paths[i, t:t+window]))
-
-plt.plot(time_grid[window:], np.mean(v_vol, axis=0), label='Vasicek')
-plt.plot(time_grid[window:], np.mean(c_vol, axis=0), label='CIR')
-plt.plot(time_grid[window:], np.mean(hw_vol, axis=0), label='Hull-White')
-
-plt.title('Rolling Volatility Comparison')
-plt.xlabel('Time (years)')
-plt.ylabel('Rolling Volatility')
-plt.legend()
-plt.grid(True)
-plt.tight_layout()
-plt.savefig('short_rate_volatility_comparison.png', dpi=300, bbox_inches='tight')
-plt.show()
-
-print("Model Parameters:")
-print(f"Initial rate (r0): {r0:.2%}")
-print(f"Mean reversion speed (kappa): {kappa:.2f}")
-print(f"Long-term mean rate (theta): {theta:.2%}")
-print(f"Volatility (sigma): {sigma:.2%}")
-print("\nKey Model Characteristics:")
-print("1. Vasicek: Constant volatility, can have negative rates")
-print("2. CIR: Square-root diffusion process, non-negative rates")
-print("3. Hull-White: Time-varying drift, extension of Vasicek")
+for name, r in many.items():
+    print(f"{name:10s} mean {r[:, -1].mean():.2%}  std {r[:, -1].std():.2%}  P(r < 0) {(r[:, -1] < 0).mean():.1%}")

@@ -1,78 +1,54 @@
-"""
-This simulation analyzes the impact of asset correlation on expected losses in synthetic CDO tranches using a Gaussian copula model.
-The model simulates a portfolio of 125 credits with 2% default probability each, varying correlation from 0% to 100%.
-Expected losses are calculated for both equity (0-3%) and mezzanine (3-7%) tranches across 50,000 Monte Carlo iterations.
-The results demonstrate how correlation affects risk distribution across the capital structure in structured credit products.
-"""
-
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.stats import norm
-import pandas as pd
 
-n_names = 125  # Number of obligors in portfolio
-n_simulations = 50000 
-default_prob = 0.02 
-notional = 100 
-correlations = np.arange(0, 1.1, 0.1)  # Correlation levels from 0 to 1
 
-equity_tranche = (0, 0.03)  # 0-3%
-mezz_tranche = (0.03, 0.07)  # 3-7%
+# ----- Parameters -----
 
-equity_losses = []
-mezz_losses = []
+n_names, pd_1y, n_sims = 125, 0.02, 50_000
+tranches = {"Equity 0-3%": (0.00, 0.03), "Mezzanine 3-7%": (0.03, 0.07), "Senior 7-15%": (0.07, 0.15)}
+correlations = np.linspace(0, 0.9, 10)
+rng = np.random.default_rng(42)
 
-for correlation in correlations:
-    print(f"Simulating with correlation = {correlation:.1f}")
-    
-    tranche_losses = np.zeros((n_simulations, 2))  # [equity, mezzanine]
-    
-    for sim in range(n_simulations):
-        market_factor = np.random.normal(0, 1)
-        
-        idiosyncratic_factors = np.random.normal(0, 1, n_names)
-        asset_values = np.sqrt(correlation) * market_factor + np.sqrt(1 - correlation) * idiosyncratic_factors
-        
-        default_threshold = norm.ppf(default_prob)
-        defaults = asset_values < default_threshold
-        
-        portfolio_loss = np.sum(defaults) / n_names * notional
-        
-        equity_loss = min(portfolio_loss, equity_tranche[1] * notional)
-        mezz_loss = max(0, min(portfolio_loss - equity_tranche[1] * notional, 
-                               (mezz_tranche[1] - mezz_tranche[0]) * notional))
-                               
-        equity_loss_pct = equity_loss / (equity_tranche[1] * notional)
-        mezz_loss_pct = mezz_loss / ((mezz_tranche[1] - mezz_tranche[0]) * notional)
-        
-        tranche_losses[sim] = [equity_loss_pct, mezz_loss_pct]
-    
-    avg_losses = np.mean(tranche_losses, axis=0)
-    equity_losses.append(avg_losses[0])
-    mezz_losses.append(avg_losses[1])
 
-equity_losses = np.array(equity_losses) * 100
-mezz_losses = np.array(mezz_losses) * 100
+# ----- Gaussian copula -----
 
-results_df = pd.DataFrame({
-    'Correlation': correlations,
-    'Equity Tranche (0-3%) Loss %': equity_losses,
-    'Mezzanine Tranche (3-7%) Loss %': mezz_losses
-})
-print(results_df.round(2))
+def portfolio_losses(rho):
+    """Portfolio loss fraction (zero recovery) per scenario. Conditional on the
+    market factor, the number of defaults is binomial, so names need not be drawn one by one."""
+    M = rng.standard_normal(n_sims)
+    p_cond = norm.cdf((norm.ppf(pd_1y) - np.sqrt(rho) * M) / np.sqrt(1 - rho))
+    return rng.binomial(n_names, p_cond) / n_names
+
+
+def tranche_loss(L, attach, detach):
+    """Share of the tranche notional lost."""
+    return np.clip(L - attach, 0, detach - attach) / (detach - attach)
+
+
+# ----- Expected tranche losses vs correlation -----
+
+results = {name: [] for name in tranches}
+for rho in correlations:
+    L = portfolio_losses(rho)
+    for name, (a, d) in tranches.items():
+        results[name].append(tranche_loss(L, a, d).mean())
+
+
+# ----- Plot -----
 
 plt.figure(figsize=(10, 6))
-plt.plot(correlations * 100, equity_losses, 'o-', label='Equity Tranche (0-3%)', linewidth=2)
-plt.plot(correlations * 100, mezz_losses, 's-', label='Mezzanine Tranche (3-7%)', linewidth=2)
-plt.xlabel('Asset Correlation (%)', fontsize=12)
-plt.ylabel('Expected Loss (%)', fontsize=12)
-plt.title('Expected Tranche Losses vs Asset Correlation\nGaussian Copula Model, 125 Names, 2% Default Probability', fontsize=14)
+for name, el in results.items():
+    plt.plot(correlations * 100, np.array(el) * 100, "o-", lw=2, label=name)
+plt.title(f"Expected Tranche Loss vs Correlation ({n_names} names, PD {pd_1y:.0%}, zero recovery)")
+plt.xlabel("Asset Correlation (%)")
+plt.ylabel("Expected Loss (% of tranche)")
 plt.grid(True, alpha=0.3)
-plt.legend(fontsize=12)
-plt.xticks(np.arange(0, 110, 10))
+plt.legend()
 plt.tight_layout()
 plt.show()
 
-print("\nExplanation of results:")
-print(f"Equity tranche (0-3%): Expected loss ranges from {min(equity_losses):.2f}% to {max(equity_losses):.2f}%")
-print(f"Mezzanine tranche (3-7%): Expected loss ranges from {min(mezz_losses):.2f}% to {max(mezz_losses):.2f}%")
+# -- Higher correlation moves risk from the equity tranche to the senior tranches --
+print("rho    " + "  ".join(f"{n:>15s}" for n in tranches))
+for i, rho in enumerate(correlations):
+    print(f"{rho:.1f}   " + "  ".join(f"{results[n][i]:15.2%}" for n in tranches))

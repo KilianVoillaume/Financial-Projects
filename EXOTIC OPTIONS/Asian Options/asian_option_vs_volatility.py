@@ -1,79 +1,58 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.stats import norm
-import matplotlib.style as style
 
-S0 = 100  
-K = 100   
-r = 0.05 
-T = 1.0 
-n_steps = 252  
-n_simulations = 10000 
-volatility_range = np.linspace(0.1, 0.5, 10)  # Range of volatilities to test
 
-def black_scholes_call(S, K, r, sigma, T):
-    d1 = (np.log(S/K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
-    d2 = d1 - sigma * np.sqrt(T)
-    return S * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+# ----- Pricing -----
 
-def simulate_price_path(S0, r, sigma, T, n_steps):
-    dt = T / n_steps
-    prices = np.zeros(n_steps + 1)
-    prices[0] = S0    
-    for i in range(1, n_steps + 1):
-        z = np.random.standard_normal()
-        prices[i] = prices[i-1] * np.exp((r - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z)   
-    return prices
+def bs_call(S, K, r, sigma, T):
+    d1 = (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+    return S * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d1 - sigma * np.sqrt(T))
 
-def price_asian_call(S0, K, r, sigma, T, n_steps, n_simulations):
-    option_values = np.zeros(n_simulations)   
-    for i in range(n_simulations):
-        prices = simulate_price_path(S0, r, sigma, T, n_steps)
-        avg_price = np.mean(prices)
-        option_values[i] = max(0, avg_price - K)    
-    option_price = np.exp(-r * T) * np.mean(option_values)
-    return option_price
 
-vanilla_prices = []
-asian_prices = []
+def asian_call_mc(S0, K, r, sigma, T, z):
+    """Arithmetic-average call priced by Monte Carlo. z holds the normal draws
+    (paths x steps) so every volatility uses the same random numbers."""
+    dt = T / z.shape[1]
+    log_paths = np.cumsum((r - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z, axis=1)
+    avg = S0 * np.exp(log_paths).mean(axis=1)
+    return np.exp(-r * T) * np.maximum(avg - K, 0).mean()
 
-for sigma in volatility_range:
-    vanilla_price = black_scholes_call(S0, K, r, sigma, T)
-    vanilla_prices.append(vanilla_price)
-    
-    asian_price = price_asian_call(S0, K, r, sigma, T, n_steps, n_simulations)
-    asian_prices.append(asian_price)
-    
-    print(f"Volatility: {sigma:.2f}, Vanilla: {vanilla_price:.4f}, Asian: {asian_price:.4f}")
 
-vanilla_vega = np.diff(vanilla_prices) / np.diff(volatility_range)
-asian_vega = np.diff(asian_prices) / np.diff(volatility_range)
+# ----- Parameters -----
 
-style.use('seaborn-v0_8-whitegrid')
-plt.figure(figsize=(12, 10))
+S0, K, r, T = 100, 100, 0.05, 1.0
+vols = np.linspace(0.1, 0.5, 10)
+z = np.random.default_rng(42).standard_normal((20_000, 252))
 
-plt.subplot(2, 1, 1)
-plt.plot(volatility_range, vanilla_prices, 'b-', linewidth=2.5, label='Vanilla Call')
-plt.plot(volatility_range, asian_prices, 'r-', linewidth=2.5, label='Asian Call')
-plt.xlabel('Implied Volatility (σ)', fontsize=12)
-plt.ylabel('Option Price', fontsize=12)
-plt.title('Option Value vs Volatility: Asian vs Vanilla Call', fontsize=14)
-plt.legend(fontsize=12)
-plt.grid(True)
+vanilla = bs_call(S0, K, r, vols, T)
+asian = np.array([asian_call_mc(S0, K, r, v, T, z) for v in vols])
 
-plt.subplot(2, 1, 2)
-mid_points = (volatility_range[:-1] + volatility_range[1:]) / 2
-plt.plot(mid_points, vanilla_vega, 'b--', linewidth=2.5, label='Vanilla Call Vega')
-plt.plot(mid_points, asian_vega, 'r--', linewidth=2.5, label='Asian Call Vega')
-plt.xlabel('Implied Volatility (σ)', fontsize=12)
-plt.ylabel('Vega (∂Price/∂σ)', fontsize=12)
-plt.title('Option Sensitivity to Volatility (Vega)', fontsize=14)
-plt.legend(fontsize=12)
-plt.grid(True)
+# -- Vega by finite differences between grid points --
+mid = (vols[:-1] + vols[1:]) / 2
+vanilla_vega = np.diff(vanilla) / np.diff(vols)
+asian_vega = np.diff(asian) / np.diff(vols)
+
+
+# ----- Plots -----
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 10))
+
+ax1.plot(vols, vanilla, "b-", lw=2.5, label="Vanilla call")
+ax1.plot(vols, asian, "r-", lw=2.5, label="Asian call")
+ax1.set(title="Option Value vs Volatility", xlabel="Volatility", ylabel="Price")
+
+ax2.plot(mid, vanilla_vega, "b--", lw=2.5, label="Vanilla vega")
+ax2.plot(mid, asian_vega, "r--", lw=2.5, label="Asian vega")
+ax2.set(title="Vega (dPrice / dVol)", xlabel="Volatility", ylabel="Vega")
+
+for ax in (ax1, ax2):
+    ax.grid(True)
+    ax.legend()
 
 plt.tight_layout()
 plt.show()
 
-vega_ratio = np.mean(asian_vega / vanilla_vega)
-print(f"\nOn average, the Asian option's Vega is {vega_ratio:.2f} times that of the Vanilla option")
-print(f"This demonstrates that Asian options are less sensitive to volatility changes")
+for v, p_v, p_a in zip(vols, vanilla, asian):
+    print(f"vol {v:.2f}   vanilla {p_v:7.4f}   asian {p_a:7.4f}")
+print(f"Average Asian / vanilla vega ratio: {np.mean(asian_vega / vanilla_vega):.2f}")

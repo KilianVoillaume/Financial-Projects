@@ -1,45 +1,40 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.stats import norm
 
-def calculate_gamma(S, K, T, r, sigma):
+
+# ----- Model -----
+
+def bs_gamma(S, K, T, r, sigma):
+    """Same for calls and puts."""
     d1 = (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
-    gamma = norm.pdf(d1) / (S * sigma * np.sqrt(T))
-    return gamma
+    return norm.pdf(d1) / (S * sigma * np.sqrt(T))
 
 
-K = 100  
-T = 0.5  
-r = 0.05  
-sigma = 0.2 
-volatilities = [0.1, 0.2, 0.3, 0.4, 0.5]  
-stock_prices = np.linspace(50, 150, 100)  
+# ----- Parameters -----
+
+K, T, r, sigma = 100, 0.5, 0.05, 0.2
+vols = [0.1, 0.2, 0.3, 0.4, 0.5]
+S = np.linspace(50, 150, 100)
+
+
+# ----- Plots -----
 
 fig, axs = plt.subplots(1, 2, figsize=(12, 5))
-plt.subplots_adjust(wspace=0.3)
 
-# Gamma vs Stock Prices (single volatility)
-axs[0].set_title('Option Gamma vs Stock Prices')
-axs[0].set_xlabel('Stock Price ($)')
-axs[0].set_ylabel('Gamma (Γ)')
-axs[0].grid(True)
+# -- Base volatility --
+axs[0].plot(S, bs_gamma(S, K, T, r, sigma), "b-")
+axs[0].set_title("Gamma vs Stock Price")
 
-gamma_values = [calculate_gamma(S, K, T, r, sigma) for S in stock_prices]
-axs[0].plot(stock_prices, gamma_values, 'b-')
-axs[0].set_ylim(0, max(gamma_values) * 1.1)
-
-# Gamma vs Stock Prices (different volatilities)
-axs[1].set_title('Option Gamma vs Stock Prices for Different Volatilities')
-axs[1].set_xlabel('Stock Price ($)')
-axs[1].set_ylabel('Gamma (Γ)')
-axs[1].grid(True)
-
-for vol in volatilities:
-    gamma_values = [calculate_gamma(S, K, T, r, vol) for S in stock_prices]
-    axs[1].plot(stock_prices, gamma_values, label=f'Vol: {int(vol*100)}%')
+# -- Several volatilities: low vol concentrates gamma around the strike --
+for v in vols:
+    axs[1].plot(S, bs_gamma(S, K, T, r, v), label=f"Vol {v:.0%}")
+axs[1].set(title="Gamma for Different Volatilities", ylim=(0, 0.1))
 axs[1].legend()
-axs[1].set_ylim(0, 0.1)  
+
+for ax in axs:
+    ax.set(xlabel="Stock Price ($)", ylabel="Gamma")
+    ax.grid(True)
 
 plt.tight_layout()
 plt.show()
-

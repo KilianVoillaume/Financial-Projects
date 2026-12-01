@@ -1,55 +1,44 @@
-"""
-Credit Portfolio Loss Distribution Simulation
-This script simulates the distribution of potential losses in a credit portfolio using
-a normal distribution approximation. It calculates two important risk metrics:
-- Value at Risk (VaR): The maximum loss expected at a given confidence level (e.g., 99%)
-- Conditional Value at Risk (CVaR): The average loss in the worst cases that exceed VaR
-These metrics help financial institutions quantify portfolio risk and set appropriate reserves.
-"""
-
-import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
-from scipy import stats
+import numpy as np
+from scipy.stats import norm
 
-np.random.seed(42)
 
-mean_loss = 0.05  
-std_dev_loss = 0.03  
-num_simulations = 100000  
+# ----- Portfolio default model (one-factor Vasicek) -----
 
-simulated_losses = np.random.normal(mean_loss, std_dev_loss, num_simulations)
-confidence_level = 0.99
-var_99 = np.percentile(simulated_losses, confidence_level * 100)
-cvar_99 = simulated_losses[simulated_losses >= var_99].mean()
+# -- Each obligor defaults if  sqrt(rho) * M + sqrt(1 - rho) * e  < N^-1(PD).
+#    Correlation through the common factor M gives the fat right tail of credit losses. --
+n_names, pd_1y, rho, lgd = 200, 0.02, 0.15, 0.6
+n_sims, conf = 100_000, 0.99
+rng = np.random.default_rng(42)
 
-plt.figure(figsize=(12, 8))
-sns.set_style('whitegrid')
+threshold = norm.ppf(pd_1y)
+M = rng.standard_normal(n_sims)
+p_cond = norm.cdf((threshold - np.sqrt(rho) * M) / np.sqrt(1 - rho))  # PD given the factor
+defaults = rng.binomial(n_names, p_cond)
+loss = defaults / n_names * lgd  # loss as a fraction of the portfolio
 
-# Losses with KDE
-sns.histplot(simulated_losses, bins=100, kde=True, color='skyblue', alpha=0.7)
 
-plt.axvline(x=var_99, color='red', linestyle='--', linewidth=2, 
-            label=f'99% VaR: {var_99:.2%}')
+# ----- Risk measures -----
 
-plt.axvline(x=cvar_99, color='darkred', linestyle='-', linewidth=2, 
-            label=f'99% CVaR: {cvar_99:.2%}')
+var = np.quantile(loss, conf)
+cvar = loss[loss >= var].mean()
+el = loss.mean()
 
-plt.xlabel('Portfolio Loss', fontsize=14)
-plt.ylabel('Frequency', fontsize=14)
-plt.title('Credit Portfolio Loss Distribution Simulation', fontsize=16, fontweight='bold')
-plt.legend(fontsize=12)
 
-plt.annotate(f"Mean: {mean_loss:.2%}\nStd Dev: {std_dev_loss:.2%}\nSimulations: {num_simulations:,}", 
-             xy=(0.02, 0.95), xycoords='axes fraction', 
-             fontsize=12, bbox=dict(boxstyle="round,pad=0.5", fc="white", alpha=0.8))
+# ----- Plot -----
 
-print(f"Portfolio Loss Distribution Summary:")
-print(f"Mean Loss: {mean_loss:.2%}")
-print(f"Standard Deviation: {std_dev_loss:.2%}")
-print(f"99% Value at Risk (VaR): {var_99:.2%}")
-print(f"99% Conditional Value at Risk (CVaR): {cvar_99:.2%}")
-print(f"Ratio of CVaR to VaR: {cvar_99/var_99:.2f}")
-
+plt.figure(figsize=(12, 7))
+plt.hist(loss, bins=np.arange(0, loss.max() + 0.003, 0.003), density=True, alpha=0.7)
+plt.axvline(el, color="black", ls=":", lw=2, label=f"Expected loss {el:.2%}")
+plt.axvline(var, color="red", ls="--", lw=2, label=f"{conf:.0%} VaR {var:.2%}")
+plt.axvline(cvar, color="darkred", lw=2, label=f"{conf:.0%} CVaR {cvar:.2%}")
+plt.title(f"Credit Portfolio Loss Distribution ({n_names} names, PD {pd_1y:.0%}, correlation {rho:.0%})")
+plt.xlabel("Portfolio Loss")
+plt.ylabel("Density")
+plt.legend()
+plt.grid(True, alpha=0.3)
 plt.tight_layout()
 plt.show()
+
+print(f"Expected loss: {el:.2%}   VaR: {var:.2%}   CVaR: {cvar:.2%}")
+print(f"Unexpected loss (VaR - EL), the economic capital: {var - el:.2%}")

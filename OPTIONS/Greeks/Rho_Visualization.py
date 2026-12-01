@@ -1,69 +1,48 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.stats import norm
 
-def calculate_rho(S, K, T, r, sigma, option_type='call'):
+
+# ----- Model -----
+
+def bs_rho(S, K, T, r, sigma, option_type="call"):
+    """Price change for a 1% move in rates."""
     d1 = (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
     d2 = d1 - sigma * np.sqrt(T)
-    
-    if option_type == 'call':
-        rho = K * T * np.exp(-r * T) * norm.cdf(d2) / 100  # Divided by 100 for 1% change
-    else:  # put
-        rho = -K * T * np.exp(-r * T) * norm.cdf(-d2) / 100  # Divided by 100 for 1% change
-    
-    return rho
+    if option_type == "call":
+        return K * T * np.exp(-r * T) * norm.cdf(d2) / 100
+    return -K * T * np.exp(-r * T) * norm.cdf(-d2) / 100
 
-K = 100  
-T_values = [0.25, 0.5, 1.0, 2.0]  # Time to expiration (3m, 6m, 1y, 2y)
-r = 0.05  
-sigma = 0.2  
-stock_prices = np.linspace(50, 150, 100)  
+
+# ----- Parameters -----
+
+K, T, r, sigma = 100, 0.5, 0.05, 0.2
+maturities = [0.25, 0.5, 1.0, 2.0]
+S = np.linspace(50, 150, 100)
+
+
+# ----- Plots -----
 
 fig, axs = plt.subplots(2, 2, figsize=(12, 10))
-plt.subplots_adjust(hspace=0.3, wspace=0.3)
 
-# Rho Call vs Stock Prices
-axs[0, 0].set_title('Rho Call vs Stock Prices')
-axs[0, 0].set_xlabel('Stock Price ($)')
-axs[0, 0].set_ylabel('Rho (ρ) for 1% change in interest rate')
-axs[0, 0].grid(True)
+for col, opt in enumerate(["call", "put"]):
+    # -- Base maturity --
+    ax = axs[0, col]
+    rho = bs_rho(S, K, T, r, sigma, opt)
+    ax.plot(S, rho, "b-")
+    ax.set(title=f"{opt.title()} Rho vs Stock Price",
+           ylim=(0, rho.max() * 1.1) if opt == "call" else (rho.min() * 1.1, 0))
 
-call_rho = [calculate_rho(S, K, T_values[1], r, sigma, 'call') for S in stock_prices]
-axs[0, 0].plot(stock_prices, call_rho, 'b-')
-axs[0, 0].set_ylim(0, max(call_rho) * 1.1)
+    # -- Several maturities: rho grows with time to expiry --
+    ax = axs[1, col]
+    for t in maturities:
+        ax.plot(S, bs_rho(S, K, t, r, sigma, opt), label=f"T = {t * 12:.0f} months")
+    ax.set_title(f"{opt.title()} Rho for Different Maturities")
+    ax.legend()
 
-# Rho Put vs Stock Prices
-axs[0, 1].set_title('Rho Put vs Stock Prices')
-axs[0, 1].set_xlabel('Stock Price ($)')
-axs[0, 1].set_ylabel('Rho (ρ) for 1% change in interest rate')
-axs[0, 1].grid(True)
-
-put_rho = [calculate_rho(S, K, T_values[1], r, sigma, 'put') for S in stock_prices]
-axs[0, 1].plot(stock_prices, put_rho, 'b-')
-axs[0, 1].set_ylim(min(put_rho) * 1.1, 0)
-
-# Rho Call vs Stock Prices for Different Time to Expiration
-axs[1, 0].set_title('Rho Call vs Stock Prices for Different Expirations')
-axs[1, 0].set_xlabel('Stock Price ($)')
-axs[1, 0].set_ylabel('Rho (ρ) for 1% change in interest rate')
-axs[1, 0].grid(True)
-
-for T in T_values:
-    call_rho = [calculate_rho(S, K, T, r, sigma, 'call') for S in stock_prices]
-    axs[1, 0].plot(stock_prices, call_rho, label=f'T: {int(T*12)} months')
-axs[1, 0].legend()
-
-# Rho Put vs Stock Prices for Different Time to Expiration
-axs[1, 1].set_title('Rho Put vs Stock Prices for Different Expirations')
-axs[1, 1].set_xlabel('Stock Price ($)')
-axs[1, 1].set_ylabel('Rho (ρ) for 1% change in interest rate')
-axs[1, 1].grid(True)
-
-for T in T_values:
-    put_rho = [calculate_rho(S, K, T, r, sigma, 'put') for S in stock_prices]
-    axs[1, 1].plot(stock_prices, put_rho, label=f'T: {int(T*12)} months')
-axs[1, 1].legend()
+for ax in axs.flat:
+    ax.set(xlabel="Stock Price ($)", ylabel="Rho (per 1% rate)")
+    ax.grid(True)
 
 plt.tight_layout()
 plt.show()
-

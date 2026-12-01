@@ -1,138 +1,47 @@
-import numpy as np
 import matplotlib.pyplot as plt
-from scipy import stats
-import seaborn as sns
-from matplotlib.lines import Line2D
+import numpy as np
 
-np.random.seed(42)
 
-n_simulations = 1000
-n_periods = 12  # Monthly resets for 1 year
-dt = 1/12  
+# ----- Parameters -----
 
-S0 = 100  
-r = 0.05  
-sigma = 0.20 
-T = 1.0  
-K = S0 
+S0, r, sigma, T = 100, 0.05, 0.20, 1.0
+n_sims, n_periods = 10_000, 12          # monthly resets
+local_cap, local_floor = 0.05, -0.01    # on each monthly return
+global_cap, global_floor = 0.20, 0.02   # on the sum of monthly returns
 
-local_cap = 0.05  
-local_floor = -0.01
-global_cap = 0.20  
-global_floor = 0.02 
 
-def simulate_paths():
-    paths = np.zeros((n_simulations, n_periods + 1))
-    paths[:, 0] = S0
-    
-    for t in range(1, n_periods + 1):
-        z = np.random.normal(0, 1, n_simulations)
-        # Calculate price movement using GBM
-        paths[:, t] = paths[:, t-1] * np.exp((r - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z)
-    
-    return paths
+# ----- Simulation -----
 
-def calculate_vanilla_payoff(paths):
-    final_prices = paths[:, -1]
-    return np.maximum(final_prices - K, 0)
+dt = T / n_periods
+z = np.random.default_rng(42).standard_normal((n_sims, n_periods))
+monthly = np.exp((r - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z) - 1
+S_T = S0 * np.prod(1 + monthly, axis=1)
 
-def calculate_cliquet_payoff(paths):
-    periodic_returns = np.zeros((n_simulations, n_periods))
-    
-    for t in range(1, n_periods + 1):
-        returns = paths[:, t] / paths[:, t-1] - 1  # Calculate returns
-        periodic_returns[:, t-1] = np.clip(returns, local_floor, local_cap)  # Apply local cap and floor
-    
-    total_returns = np.sum(periodic_returns, axis=1)
-    total_returns = np.clip(total_returns, global_floor, global_cap)
-    
-    return S0 * total_returns
+# -- Payoffs --
+vanilla = np.maximum(S_T - S0, 0)
+cliquet = S0 * np.clip(np.clip(monthly, local_floor, local_cap).sum(axis=1), global_floor, global_cap)
 
-def plot_results(vanilla_payoffs, cliquet_payoffs):
-    plt.figure(figsize=(14, 8))
-    
-    sns.set_style("whitegrid")
-    plt.rcParams.update({
-        'font.size': 12,
-        'axes.labelsize': 14,
-        'axes.titlesize': 16,
-        'xtick.labelsize': 12,
-        'ytick.labelsize': 12,
-        'legend.fontsize': 12,
-    })
-    sns.histplot(vanilla_payoffs, kde=True, stat="density", alpha=0.5, color="blue", label="Vanilla Call")
-    sns.histplot(cliquet_payoffs, kde=True, stat="density", alpha=0.5, color="green", label="Cliquet Option")
-    
-    vanilla_mean = np.mean(vanilla_payoffs)
-    cliquet_mean = np.mean(cliquet_payoffs)
-    
-    plt.axvline(vanilla_mean, color='blue', linestyle='--', alpha=0.7)
-    plt.axvline(cliquet_mean, color='green', linestyle='--', alpha=0.7)
-    
-    cliquet_floor = S0 * (1 + global_floor)
-    cliquet_cap = S0 * (1 + global_cap)
-    
-    plt.axvline(cliquet_floor, color='red', linestyle='-', alpha=0.7)
-    plt.axvline(cliquet_cap, color='purple', linestyle='-', alpha=0.7)
-    plt.title("Distribution of Final Payoffs: Cliquet vs Vanilla Call Option", fontweight='bold')
-    plt.xlabel("Final Payoff ($)")
-    plt.ylabel("Density")
-    
-    legend_elements = [
-        Line2D([0], [0], color='blue', alpha=0.7, label='Vanilla Call'),
-        Line2D([0], [0], color='green', alpha=0.7, label='Cliquet Option'),
-        Line2D([0], [0], color='red', alpha=0.7, label=f'Floor ({global_floor*100}%): ${cliquet_floor:.2f}'),
-        Line2D([0], [0], color='purple', alpha=0.7, label=f'Cap ({global_cap*100}%): ${cliquet_cap:.2f}'),
-        Line2D([0], [0], color='black', alpha=0, label=f'Monthly Cap: {local_cap*100}%'),
-        Line2D([0], [0], color='black', alpha=0, label=f'Monthly Floor: {local_floor*100}%')    
-      ]
-    
-    plt.legend(handles=legend_elements, loc='upper center')
-        
-    vanilla_stats = (
-        f"Vanilla Stats:\n"
-        f"Mean: ${vanilla_mean:.2f}\n"
-        f"Min: ${np.min(vanilla_payoffs):.2f}\n"
-        f"Max: ${np.max(vanilla_payoffs):.2f}\n"
-        f"Std Dev: ${np.std(vanilla_payoffs):.2f}"
-    )
-    
-    cliquet_stats = (
-        f"Cliquet Stats:\n"
-        f"Mean: ${cliquet_mean:.2f}\n"
-        f"Min: ${np.min(cliquet_payoffs):.2f}\n"
-        f"Max: ${np.max(cliquet_payoffs):.2f}\n"
-        f"Std Dev: ${np.std(cliquet_payoffs):.2f}"
-    )
-    
-    plt.figtext(0.30, 0.5, vanilla_stats, bbox=dict(facecolor='white', alpha=1, edgecolor='blue'))
-    plt.figtext(0.55, 0.5, cliquet_stats, bbox=dict(facecolor='white', alpha=1, edgecolor='green'))
-    
-    plt.tight_layout()
-    plt.grid(True, alpha=0.3)
-    plt.show()
 
-def main():
-    print("Running Monte Carlo simulation with", n_simulations, "paths...")
-    paths = simulate_paths()
-    
-    vanilla_payoffs = calculate_vanilla_payoff(paths)
-    cliquet_payoffs = calculate_cliquet_payoff(paths)
-    
-    print("\nSummary Statistics:")
-    print("Vanilla Call Option:")
-    print(f"  Mean: ${np.mean(vanilla_payoffs):.2f}")
-    print(f"  Min: ${np.min(vanilla_payoffs):.2f}")
-    print(f"  Max: ${np.max(vanilla_payoffs):.2f}")
-    print(f"  Std Dev: ${np.std(vanilla_payoffs):.2f}")
-    
-    print("\nCliquet Option:")
-    print(f"  Mean: ${np.mean(cliquet_payoffs):.2f}")
-    print(f"  Min: ${np.min(cliquet_payoffs):.2f}")
-    print(f"  Max: ${np.max(cliquet_payoffs):.2f}")
-    print(f"  Std Dev: ${np.std(cliquet_payoffs):.2f}")
-    
-    plot_results(vanilla_payoffs, cliquet_payoffs)
+# ----- Plot -----
 
-if __name__ == "__main__":
-    main()
+plt.figure(figsize=(14, 8))
+bins = np.linspace(0, max(vanilla.max(), cliquet.max()), 80)
+plt.hist(vanilla, bins, density=True, alpha=0.5, color="blue", label="Vanilla ATM call")
+plt.hist(cliquet, bins, density=True, alpha=0.5, color="green", label="Cliquet")
+plt.axvline(vanilla.mean(), color="blue", ls="--", label=f"Vanilla mean {vanilla.mean():.2f}")
+plt.axvline(cliquet.mean(), color="green", ls="--", label=f"Cliquet mean {cliquet.mean():.2f}")
+plt.axvline(S0 * global_floor, color="red", label=f"Global floor {global_floor:.0%}")
+plt.axvline(S0 * global_cap, color="purple", label=f"Global cap {global_cap:.0%}")
+plt.title(f"Payoff Distribution: Cliquet (monthly cap {local_cap:.0%}, floor {local_floor:.0%}) vs Vanilla Call")
+plt.xlabel("Payoff ($)")
+plt.ylabel("Density")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.show()
+
+
+# ----- Summary -----
+
+for name, x in [("Vanilla", vanilla), ("Cliquet", cliquet)]:
+    print(f"{name:8s} mean {x.mean():6.2f}  std {x.std():6.2f}  min {x.min():6.2f}  max {x.max():6.2f}")

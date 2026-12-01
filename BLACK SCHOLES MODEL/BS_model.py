@@ -1,42 +1,33 @@
 import numpy as np
 from scipy.stats import norm
-import blackscholes as bs
-
-def N(x):
-      return norm.cdf(x)
-
-def black_scholes(S0, K, T, r, sigma, Q, type='call'):
-      d1 = (np.log(S0/K) + (r - Q + 0.5 * sigma**2.0) * T) / (sigma * np.sqrt(T))
-      d2 = d1 - sigma * np.sqrt(T)
-      if type == 'call':
-          return S0 * np.exp(-Q*T) * N(d1) - K * np.exp(-r*T) * N(d2)
-      elif type == 'put':
-          return K * np.exp(-r*T) * N(-d2) - S0 * np.exp(-Q*T) * N(-d1)
-      else:
-          raise ValueError("Option type not valid")
-
-S0 = 100.0
-K = 110.0
-T = 1.0
-r = 0.05
-sigma = 0.2
-Q = 0.50
-
-ref_call = bs.BlackScholesCall(S0, K, T, r, sigma, Q)
-ref_call_price = ref_call.price()
-
-ref_put = bs.BlackScholesPut(S0, K, T, r, sigma, Q)
-ref_put_price = ref_put.price()
-
-our_call = black_scholes(S0, K, T, r, sigma, Q, type='call')
-our_put = black_scholes(S0, K, T, r, sigma, Q, type='put')
-
-print()
-print("Our call is " + str(our_call) + "\nThe reference call is " + str(ref_call_price))
-print("Our call difference is " + str(our_call - ref_call_price))
-print()
-print("Our put is " + str(our_put) + "\nThe reference put is " + str(ref_put_price))
-print("Our put difference is " + str(our_put - ref_put_price))
-print()
 
 
+# ----- Pricing -----
+
+def black_scholes(S, K, T, r, sigma, q=0.0, option_type="call"):
+    """European option price with continuous dividend yield q."""
+    d1 = (np.log(S / K) + (r - q + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+    d2 = d1 - sigma * np.sqrt(T)
+    if option_type == "call":
+        return S * np.exp(-q * T) * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+    if option_type == "put":
+        return K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp(-q * T) * norm.cdf(-d1)
+    raise ValueError("option_type must be 'call' or 'put'")
+
+
+# ----- Checks -----
+
+if __name__ == "__main__":
+    S, K, T, r, sigma, q = 100.0, 110.0, 1.0, 0.05, 0.2, 0.02
+    call = black_scholes(S, K, T, r, sigma, q, "call")
+    put = black_scholes(S, K, T, r, sigma, q, "put")
+
+    # -- Put-call parity: C - P = S e^(-qT) - K e^(-rT) --
+    parity_gap = (call - put) - (S * np.exp(-q * T) - K * np.exp(-r * T))
+
+    # -- Reference value from Hull (Example 15.6): S=42, K=40, T=0.5, r=10%, vol=20% --
+    hull_call = black_scholes(42, 40, 0.5, 0.10, 0.2)
+
+    print(f"Call: {call:.4f}   Put: {put:.4f}")
+    print(f"Put-call parity error: {parity_gap:.2e}")
+    print(f"Hull example call: {hull_call:.4f} (expected 4.76)")

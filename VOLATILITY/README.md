@@ -1,42 +1,19 @@
-# Volatility Analysis & Modelling Suite
+# Volatility
 
-A set of Python tools exploring different dimensions of volatility in financial markets — from historical and implied volatility to forward-looking GARCH forecasts and term structure modelling.
+| Script | Description |
+|--------|-------------|
+| `Historical_volatility.py` | Rolling 21-day volatility and 1-year Sharpe ratio for large US tech stocks |
+| `IV_Newton.py` | Implied volatility by Newton-Raphson using the analytical vega |
+| `Forecasting_GARCH.py` | GARCH(1,1) and GJR-GARCH on the S&P 500 across crisis and calm periods, compared with realised volatility |
+| `Term_structure.py` | Futures curve in contango and backwardation, with the matching volatility regimes (simulated) |
 
----
+`Volatility-Explanation.pdf` covers the theory.
 
-## 📘 **Related Articles:**  
-See two full write-ups and explanations in the following articles  
-👉 [Financial_Market_Uncovered_Article4_Decoding_Volatility](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles)
+## Related article
 
-👉 [Financial_Market_Uncovered_Article6_Forecasting_volatility](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles)
-
----
-## 🔍 Overview
-
-This codebase is dedicated to understanding, measuring, and forecasting volatility. Each script focuses on a specific aspect of volatility, using both empirical data and theoretical models to extract insight into market dynamics.
-
-The suite includes tools to:
-- Compute **historical volatility** and rolling Sharpe ratios
-- Estimate **implied volatility** using Newton’s method
-- Simulate **term structure regimes** (contango vs backwardation)
-- Forecast and evaluate volatility using **GARCH models**
+- [Decoding Volatility](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles/blob/main/Financial_Market_Uncovered_Article4_Decoding_Volatility.pdf)
+- [Forecasting volatility](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles/blob/main/Financial_Market_Uncovered_Article6_Forecasting_volatility.pdf)
 
 ---
 
-## Scripts Included
-
-- **Historical_volatility.py**  
-  Calculates historical volatility and Sharpe ratios for multiple stocks using log returns.
-
-- **Implied_Volatility_NEWTON.py**  
-  Solves for implied volatility numerically using Newton’s method and `autograd`.
-
-- **Term_structure.py**  
-  Simulates synthetic term structures and volatility regimes in futures markets (contango vs backwardation).
-
-- **Forecasting_GARCH.py**  
-  Fits and evaluates GARCH models across different market regimes (e.g., GFC, COVID), comparing predicted vs realized volatility.
-
----
-
-*All models are provided for academic and research use only. They rely on historical data and stylized assumptions, and are not intended for real-time investment decisions.* ⚠️
+For educational purposes only. Not investment advice.

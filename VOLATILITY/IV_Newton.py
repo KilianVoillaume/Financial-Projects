@@ -1,56 +1,47 @@
-import autograd.numpy as np  
-from autograd.scipy.stats import norm  
-from autograd import grad 
+import numpy as np
+from scipy.stats import norm
 
-def N(x):
-    return norm.cdf(x)
 
-def black_scholes(S0, K, T, r, sigma, Q, option_type='call'):
-    d1 = (np.log(S0 / K) + (r - Q + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+# ----- Black-Scholes -----
+
+def bs_price(S, K, T, r, sigma, q=0.0, option_type="call"):
+    d1 = (np.log(S / K) + (r - q + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
     d2 = d1 - sigma * np.sqrt(T)
+    if option_type == "call":
+        return S * np.exp(-q * T) * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+    return K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp(-q * T) * norm.cdf(-d1)
 
-    if option_type == 'call':
-        return S0 * np.exp(-Q * T) * N(d1) - K * np.exp(-r * T) * N(d2)
-    elif option_type == 'put':
-        return K * np.exp(-r * T) * N(-d2) - S0 * np.exp(-Q * T) * N(-d1)
-    else:
-        raise ValueError("Invalid option type. Choose 'call' or 'put'.")
 
-def value_loss(S0, K, T, r, sigma_guess, Q, market_price, option_type='call'):
-    return black_scholes(S0, K, T, r, sigma_guess, Q, option_type) - market_price
+def bs_vega(S, K, T, r, sigma, q=0.0):
+    d1 = (np.log(S / K) + (r - q + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+    return S * np.exp(-q * T) * norm.pdf(d1) * np.sqrt(T)
 
-loss_grad = grad(value_loss, argnum=4)  
 
-def implied_volatility(S0, K, T, r, market_price, Q, sigma_guess=1.2, tol=1e-6, max_iter=50, verbose=True):
-    IV = sigma_guess  
+# ----- Implied volatility (Newton-Raphson) -----
+
+def implied_vol(price, S, K, T, r, q=0.0, option_type="call", guess=0.3, tol=1e-8, max_iter=50, verbose=False):
+    """sigma_{n+1} = sigma_n - (BS(sigma_n) - price) / vega(sigma_n)"""
+    sigma = guess
     for i in range(max_iter):
-        loss = value_loss(S0, K, T, r, IV, Q, market_price, option_type='call')
-        
+        diff = bs_price(S, K, T, r, sigma, q, option_type) - price
         if verbose:
-            print(f"Iteration {i+1}: Sigma = {IV:.8f}, Loss = {loss:.8f}")
-        if abs(loss) < tol:  # If the loss is small enough, we have converged
-            break
-        grad_loss = loss_grad(S0, K, T, r, IV, Q, market_price)
-        if grad_loss == 0:  
-            raise ValueError("Gradient is zero, Newton's method failed to converge.")
-
-        IV = IV - loss / grad_loss  # Newton's update step
-
-    return IV
+            print(f"iter {i + 1}: sigma = {sigma:.8f}, error = {diff:.2e}")
+        if abs(diff) < tol:
+            return sigma
+        vega = bs_vega(S, K, T, r, sigma, q)
+        if vega < 1e-10:
+            raise RuntimeError("Vega too small, Newton step undefined. Try another starting guess.")
+        sigma -= diff / vega
+    raise RuntimeError("No convergence")
 
 
-S0 = 110  
-K = 100  
-T = 2  
-r = 0.2 
-sigma_guess = 0.15  
-Q = 0  
+# ----- Example -----
 
-# Compute the market price using Black-Scholes
-market_price = black_scholes(S0, K, T, r, sigma_guess, Q, option_type='call')
-print(f"\nTheoretical market price: {market_price:.3f}\n")
+if __name__ == "__main__":
+    S, K, T, r, true_vol = 110, 100, 2, 0.05, 0.15
 
-# Compute implied volatility
-calculated_IV = implied_volatility(S0, K, T, r, market_price, Q, sigma_guess=1.8)
-print(f"\nEstimated Implied Volatility: {calculated_IV:.5f}\n")
-
+    # -- Price an option with a known vol, then recover that vol from the price --
+    price = bs_price(S, K, T, r, true_vol)
+    print(f"Option price with vol {true_vol:.2%}: {price:.4f}\n")
+    iv = implied_vol(price, S, K, T, r, guess=0.8, verbose=True)
+    print(f"\nImplied volatility: {iv:.6f}")

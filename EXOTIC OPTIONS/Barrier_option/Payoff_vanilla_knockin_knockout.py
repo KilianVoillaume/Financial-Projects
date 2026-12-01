@@ -1,60 +1,43 @@
-import numpy as np
 import matplotlib.pyplot as plt
-
-strike = 100  
-barrier = 80 
-premium = 5
+import numpy as np
 
 
-def plot_option_payoffs(min_price=75):
-    spot_prices = np.linspace(40, 160, 1000)
-    
-    vanilla_payoffs = np.maximum(spot_prices - strike, 0) - premium
-    
-    barrier_triggered = min_price <= barrier
-    if barrier_triggered:
-        knock_in_payoffs = np.maximum(spot_prices - strike, 0) - premium
-    else:
-        knock_in_payoffs = np.zeros_like(spot_prices) - premium
-    
-    if barrier_triggered:
-        knock_out_payoffs = np.zeros_like(spot_prices) - premium
-    else:
-        knock_out_payoffs = np.maximum(spot_prices - strike, 0) - premium
-    
-    plt.figure(figsize=(12, 8))
-    
-    plt.plot(spot_prices, vanilla_payoffs, 'b-', label='Vanilla Call', linewidth=2)
-    plt.plot(spot_prices, knock_in_payoffs, 'g--', label='Down-and-In Call', linewidth=2)
-    plt.plot(spot_prices, knock_out_payoffs, 'r:', label='Down-and-Out Call', linewidth=2)
-    
-    plt.axhline(y=0, color='k', linestyle='-', alpha=0.3)
-    
-    plt.axvline(x=strike, color='k', linestyle='--', alpha=0.3, label='Strike Price')
-    plt.axvline(x=barrier, color='k', linestyle=':', alpha=0.3, label='Barrier Level')
-    
-    plt.title(f'Option Payoff Comparison (Barrier {"Triggered" if barrier_triggered else "Not Triggered"})', fontsize=16)
-    plt.xlabel('Spot Price at Expiry', fontsize=14)
-    plt.ylabel('Option Payoff', fontsize=14)
+# ----- Parameters -----
+
+strike, barrier, premium = 100, 80, 5
+spots = np.linspace(40, 160, 500)
+
+
+# ----- Payoffs -----
+
+def plot_payoffs(min_price):
+    """Net payoff of a vanilla, down-and-in and down-and-out call,
+    given the lowest spot observed during the life of the option."""
+    hit = min_price <= barrier
+    vanilla = np.maximum(spots - strike, 0) - premium
+    dead = np.full_like(spots, -premium)
+    knock_in = vanilla if hit else dead
+    knock_out = dead if hit else vanilla
+
+    # -- Plot --
+    plt.figure(figsize=(12, 7))
+    plt.plot(spots, vanilla, "b-", lw=2, label="Vanilla call")
+    plt.plot(spots, knock_in, "g--", lw=2, label="Down-and-in call")
+    plt.plot(spots, knock_out, "r:", lw=2, label="Down-and-out call")
+    plt.axhline(0, color="k", alpha=0.3)
+    plt.axvline(strike, color="k", ls="--", alpha=0.3, label="Strike")
+    plt.axvline(barrier, color="k", ls=":", alpha=0.3, label="Barrier")
+    status = "hit" if hit else "not hit"
+    plt.title(f"Net Payoff at Expiry (minimum spot {min_price}: barrier {status})")
+    plt.xlabel("Spot at Expiry")
+    plt.ylabel("Net Payoff")
     plt.grid(True, alpha=0.3)
-    plt.legend(fontsize=12)
-    
-    # Display whether barrier was triggered during the option's life
-    barrier_status = f"Minimum price during option life: {min_price} (Barrier {'triggered' if barrier_triggered else 'not triggered'})"
-    plt.figtext(0.5, 0.01, barrier_status, ha='center', fontsize=12, bbox={'facecolor':'orange', 'alpha':0.1, 'pad':5})
-    
-    plt.tight_layout(rect=[0, 0.03, 1, 0.97])
+    plt.legend()
+    plt.tight_layout()
     plt.show()
 
-print("Scenario 1: Barrier was triggered (minimum price went below barrier)")
-plot_option_payoffs(min_price=75)  # Barrier triggered
 
-print("\nScenario 2: Barrier was NOT triggered (minimum price stayed above barrier)")
-plot_option_payoffs(min_price=85)  # Barrier not triggered
+# ----- Scenarios -----
 
-from ipywidgets import interact, FloatSlider
-import ipywidgets as widgets
-
-def plot_interactive_payoffs(min_price=85):
-    plot_option_payoffs(min_price)
-
+plot_payoffs(min_price=75)  # barrier touched: knock-in alive, knock-out dead
+plot_payoffs(min_price=85)  # barrier not touched: the opposite

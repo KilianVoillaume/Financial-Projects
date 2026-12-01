@@ -1,41 +1,19 @@
-# EXOTIC OPTIONS – Simulation & Pricing Toolkit
+# Exotic Options
 
-This directory brings together multiple Python-based tools for modelling, simulating, and visualising the behavior of **exotic options** — derivatives whose payoffs depend on paths, conditions, or exotic features beyond standard vanilla contracts.
+Path-dependent and discontinuous payoffs, simulated with geometric Brownian motion and compared with vanilla options.
 
----
+| Folder | Key point |
+|--------|-----------|
+| [Asian Options](Asian%20Options) | Averaging lowers volatility exposure and price |
+| [Barrier_option](Barrier_option) | Knock-in / knock-out depends on the whole path |
+| [Cliquet_option](Cliquet_option) | Periodic returns capped and floored, then compounded or summed |
+| [Digital_option](Digital_option) | Fixed payout, delta spikes at the strike near expiry |
+| [Lookback_option](Lookback_option) | Strike set at the path minimum or maximum |
 
-## 📘 **Related Article:**  
-See the full write-up and explanation in the companion article:  
-👉 [Financial_Market_Uncovered_Article7_Exotic_Options](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles)
+## Related article
 
----
-
-## 🔍 Overview
-
-While vanilla options depend solely on the terminal value of the underlying, exotic options introduce more complex features like path dependency, barrier activation, average pricing, return truncation, or digital payout structures.
-
-This folder includes dedicated scripts to explore:
-
-- **Asian Options**: Averaging mechanics and Vega dampening  
-- **Barrier Options**: Knock-in/knock-out activation and Monte Carlo path classification  
-- **Cliquet Options**: Accumulated capped/floored returns with smoothing effects  
-- **Digital Options**: Discontinuous payouts and sharp delta spikes near maturity  
-- **Lookback Options**: Path maxima/minima affecting floating strike valuations  
-
-Each subproject uses either deterministic price paths or Monte Carlo simulations to highlight the unique risk and return characteristics of these instruments.
+- [Exotic Options](https://github.com/KilianVoillaume/Financial_Market_Uncovered_Articles/blob/main/Financial_Market_Uncovered_Article7_Exotic_Options.pdf)
 
 ---
 
-## 🎯 Learning Objectives
-
-Across the tools, users can:
-
-- Build visual intuition around path-dependent payoffs  
-- Compare vanilla and exotic sensitivities under the same market conditions  
-- Understand how barriers, caps, and averaging alter pricing and hedging  
-- Observe risk-limiting features designed into structured products  
-
----
-
-*These tools are designed for educational and research purposes only. They rely on stylized assumptions and do not represent real-time trading systems or financial advice.* ⚠️
-
+For educational purposes only. Not investment advice.
